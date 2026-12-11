@@ -32,7 +32,7 @@ _collection = _client.get_or_create_collection(
 )
 
 
-def _is_rate_limit(e: genai_errors.APIError) -> bool:
+def is_rate_limit(e: genai_errors.APIError) -> bool:
     return e.code == 429 or (e.status or "").upper() == "RESOURCE_EXHAUSTED"
 
 
@@ -66,7 +66,7 @@ def _embed_batch_with_retry(client: genai.Client, batch: list[str], task_type: s
                 config=types.EmbedContentConfig(task_type=task_type),
             )
         except genai_errors.APIError as e:
-            if not _is_rate_limit(e) or attempt == len(RETRY_BACKOFF_SECONDS):
+            if not is_rate_limit(e) or attempt == len(RETRY_BACKOFF_SECONDS):
                 raise
             suggested = _suggested_retry_delay(e)
             if suggested is not None and suggested > MAX_RETRY_DELAY_SECONDS:
@@ -119,14 +119,19 @@ def add_chunks(chunks: list[Chunk], api_key: str) -> int:
     return len(chunks)
 
 
-def query(question: str, api_key: str, top_k: int) -> list[dict]:
-    """Soruya en yakın top_k parçayı döndürür."""
-    if _collection.count() == 0:
+def query(question: str, api_key: str, top_k: int, filename: str | None = None) -> list[dict]:
+    """Soruya en yakın top_k parçayı döndürür. filename verilirse yalnızca o dokümanda arar."""
+    total = _collection.count()
+    if total == 0:
+        return []
+    where = {"filename": filename} if filename else None
+    if where and not document_exists(filename):
         return []
     [q_vec] = _embed([question], api_key, "RETRIEVAL_QUERY")
     res = _collection.query(
         query_embeddings=[q_vec],
-        n_results=min(top_k, _collection.count()),
+        n_results=min(top_k, total),
+        where=where,
         include=["documents", "metadatas", "distances"],
     )
     return [

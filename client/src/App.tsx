@@ -1,66 +1,92 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, type DocumentInfo } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, type KnowledgeBaseStatus } from './api'
+import { useChat } from './useChat'
+import type { CategoryId } from './questions'
 import Sidebar from './components/Sidebar'
 import ChatPanel, { type BackendStatus } from './components/ChatPanel'
 
 const HEALTH_INTERVAL_MS = 15_000
+// Bilgi bankası hazırlanırken durumu daha sık takip et.
+const INDEXING_INTERVAL_MS = 3_000
 
 export default function App() {
   const [status, setStatus] = useState<BackendStatus>('checking')
-  const [documents, setDocuments] = useState<DocumentInfo[]>([])
-  const [documentsLoading, setDocumentsLoading] = useState(true)
+  const [kb, setKb] = useState<KnowledgeBaseStatus | null>(null)
+  // Yeni sohbette sohbet paneli yeniden kurulur (yazılmış metin ve açık kaynaklar da sıfırlanır).
+  const [chatKey, setChatKey] = useState(0)
 
-  const refreshDocuments = useCallback(async () => {
-    setDocumentsLoading(true)
-    try {
-      setDocuments(await api.listDocuments())
-      setStatus('online')
-    } catch {
-      setStatus('offline')
-    } finally {
-      setDocumentsLoading(false)
-    }
-  }, [])
+  const [draft, setDraft] = useState('')
+  const [category, setCategory] = useState<CategoryId | null>(null)
+  const composerRef = useRef<HTMLTextAreaElement>(null)
 
-  // Periyodik sağlık kontrolü; backend tekrar ayağa kalkınca doküman listesi yenilenir.
+  const markOffline = useCallback(() => setStatus('offline'), [])
+  const chat = useChat(markOffline)
+
+  const indexing = kb?.state === 'indexing'
+
   useEffect(() => {
     let cancelled = false
-    let wasOnline = false
 
     async function check() {
       try {
-        await api.health()
+        const res = await api.health()
         if (cancelled) return
         setStatus('online')
-        if (!wasOnline) void refreshDocuments()
-        wasOnline = true
+        setKb(res.knowledge_base)
       } catch {
-        if (cancelled) return
-        setStatus('offline')
-        setDocumentsLoading(false)
-        wasOnline = false
+        if (!cancelled) setStatus('offline')
       }
     }
 
     void check()
-    const id = window.setInterval(check, HEALTH_INTERVAL_MS)
+    const id = window.setInterval(check, indexing ? INDEXING_INTERVAL_MS : HEALTH_INTERVAL_MS)
     return () => {
       cancelled = true
       window.clearInterval(id)
     }
-  }, [refreshDocuments])
+  }, [indexing])
+
+  function newChat() {
+    chat.reset()
+    setDraft('')
+    setCategory(null)
+    setChatKey((k) => k + 1)
+  }
+
+  // Örnek soruyu mesaj kutusuna yaz, odaklan ve imleci sona al; gönderme kullanıcıya kalsın.
+  function prefill(question: string) {
+    setDraft(question)
+    requestAnimationFrame(() => {
+      const el = composerRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+      el.scrollTop = el.scrollHeight
+    })
+  }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-zinc-900 md:flex-row">
       <Sidebar
-        documents={documents}
-        documentsLoading={documentsLoading}
-        onDocumentsChanged={refreshDocuments}
+        status={status}
+        kb={kb}
+        category={category}
+        onNewChat={newChat}
+        onSelectCategory={setCategory}
       />
       <ChatPanel
+        key={chatKey}
         status={status}
-        documentCount={documents.length}
-        onNetworkError={() => setStatus('offline')}
+        kb={kb}
+        messages={chat.messages}
+        pending={chat.pending}
+        onSend={chat.send}
+        draft={draft}
+        onDraftChange={setDraft}
+        onPrefill={prefill}
+        category={category}
+        onSelectCategory={setCategory}
+        composerRef={composerRef}
       />
     </div>
   )

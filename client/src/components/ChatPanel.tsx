@@ -1,22 +1,28 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { AlertCircle, ArrowUp, ChevronDown, FileText, Loader2 } from 'lucide-react'
-import { api, ApiError, API_BASE_URL, type Source } from '../api'
+import { AlertCircle, ArrowUp, ChevronDown, FileText, Loader2, X } from 'lucide-react'
+import { docTitle, type KnowledgeBaseStatus, type Source } from '../api'
+import type { Message } from '../useChat'
+import { CATEGORIES, FEATURED_QUESTIONS, type CategoryId } from '../questions'
+import QuestionGrid from './QuestionGrid'
 
 export type BackendStatus = 'checking' | 'online' | 'offline'
 
-type Message =
-  | { id: number; role: 'user'; content: string }
-  | { id: number; role: 'assistant'; content: string; sources: Source[] }
-  | { id: number; role: 'error'; content: string }
-
 type Props = {
   status: BackendStatus
-  documentCount: number
-  onNetworkError: () => void
+  kb: KnowledgeBaseStatus | null
+  messages: Message[]
+  pending: boolean
+  onSend: (question: string) => Promise<boolean>
+  draft: string
+  onDraftChange: (value: string) => void
+  /** Örnek soruyu mesaj kutusuna yazar ve odaklar (göndermez). */
+  onPrefill: (question: string) => void
+  category: CategoryId | null
+  onSelectCategory: (id: CategoryId | null) => void
+  composerRef: RefObject<HTMLTextAreaElement | null>
 }
 
-let nextId = 1
 
 function SourceBadges({ messageId, sources }: { messageId: number; sources: Source[] }) {
   const [openFile, setOpenFile] = useState<string | null>(null)
@@ -46,7 +52,7 @@ function SourceBadges({ messageId, sources }: { messageId: number; sources: Sour
               ].join(' ')}
             >
               <FileText size={11} className="shrink-0 text-zinc-400" />
-              <span className="truncate">{s.filename}</span>
+              <span className="truncate">{docTitle(s.filename)}</span>
               {s.pages.length > 0 && (
                 <span className="shrink-0 text-zinc-400">· s. {s.pages.join(', ')}</span>
               )}
@@ -83,12 +89,20 @@ function SourceBadges({ messageId, sources }: { messageId: number; sources: Sour
   )
 }
 
-export default function ChatPanel({ status, documentCount, onNetworkError }: Props) {
-  const [messages, setMessages] = useState<Message[]>([])
-  const [input, setInput] = useState('')
-  const [pending, setPending] = useState(false)
+export default function ChatPanel({
+  status,
+  kb,
+  messages,
+  pending,
+  onSend,
+  draft: input,
+  onDraftChange: setInput,
+  onPrefill,
+  category,
+  onSelectCategory,
+  composerRef: textareaRef,
+}: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -100,28 +114,18 @@ export default function ChatPanel({ status, documentCount, onNetworkError }: Pro
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`
-  }, [input])
+  }, [input, textareaRef])
+
+  // Cevap gelince (veya yeni sohbette) yazma alanına odaklan.
+  useEffect(() => {
+    if (!pending) textareaRef.current?.focus()
+  }, [pending, textareaRef])
 
   async function send() {
-    const question = input.trim()
-    if (!question || pending) return
+    if (!input.trim() || pending) return
+    const text = input
     setInput('')
-    setMessages((m) => [...m, { id: nextId++, role: 'user', content: question }])
-    setPending(true)
-    try {
-      const res = await api.chat(question)
-      setMessages((m) => [
-        ...m,
-        { id: nextId++, role: 'assistant', content: res.answer, sources: res.sources ?? [] },
-      ])
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 0) onNetworkError()
-      const text = e instanceof ApiError ? e.message : 'Beklenmeyen bir hata oluştu.'
-      setMessages((m) => [...m, { id: nextId++, role: 'error', content: text }])
-    } finally {
-      setPending(false)
-      textareaRef.current?.focus()
-    }
+    await onSend(text)
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -131,48 +135,63 @@ export default function ChatPanel({ status, documentCount, onNetworkError }: Pro
     }
   }
 
-  const statusDot =
-    status === 'online' ? 'bg-emerald-500' : status === 'offline' ? 'bg-red-500' : 'bg-zinc-300'
-  const statusText =
-    status === 'online' ? 'Backend bağlı' : status === 'offline' ? 'Backend bağlı değil' : 'Bağlantı kontrol ediliyor'
+  // Hiçbir kılavuz henüz hazır değilse örnek sorular yerine bilgi notu gösterilir.
+  const preparing = kb?.state === 'indexing' && kb.pending.length >= kb.total
+
+  const inChat = messages.length > 0 || pending
+  const active = CATEGORIES.find((c) => c.id === category) ?? null
+  const questions = active ? active.questions : FEATURED_QUESTIONS
+
+  // Sohbet içindeyken açılan soru paneli, soru seçilince kapanır.
+  function pick(question: string) {
+    onPrefill(question)
+    if (inChat) onSelectCategory(null)
+  }
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
-      {/* Durum çubuğu */}
-      <header className="flex h-10 shrink-0 items-center gap-3 border-b border-zinc-200 px-4 text-xs text-zinc-500">
-        <span className="flex items-center gap-1.5">
-          <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
-          {statusText}
-        </span>
-        {status === 'online' && (
-          <>
-            <span className="text-zinc-300">|</span>
-            <span>{documentCount === 0 ? 'Doküman yok' : `${documentCount} doküman yüklü`}</span>
-          </>
-        )}
-      </header>
-
       {status === 'offline' && (
         <div className="flex items-start gap-2 border-b border-red-100 bg-red-50 px-4 py-2 text-xs text-red-700">
           <AlertCircle size={14} className="mt-px shrink-0" />
-          <span>
-            Backend'e ulaşılamıyor: <code className="font-mono">{API_BASE_URL}</code> çalışmıyor olabilir.
-            Sunucuyu <code className="font-mono">uvicorn app.main:app --reload --port 8000</code> ile başlatın.
-          </span>
+          <span>Asistana şu anda ulaşılamıyor. Bağlantı yeniden kurulduğunda otomatik olarak devam edilecek.</span>
         </div>
       )}
 
       {/* Mesaj akışı */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
-          {messages.length === 0 && !pending && (
-            <div className="mt-[18vh] text-center">
-              <p className="text-sm font-medium text-zinc-800">Kılavuzlarınız hakkında soru sorun</p>
-              <p className="mt-1 text-xs text-zinc-500">
-                {status === 'online' && documentCount === 0
-                  ? 'Başlamak için sol menüden bir PDF yükleyin.'
-                  : 'Örn. "Filtre nasıl temizlenir?" veya "E4 hata kodu ne anlama geliyor?"'}
+          {!inChat && (
+            <div className="mt-[6vh]">
+              <h2 className="text-xl font-semibold tracking-tight text-zinc-900">Merhaba, size nasıl yardımcı olabilirim?</h2>
+              <p className="mt-1.5 text-sm text-zinc-500">
+                Samsung çamaşır makinesi, bulaşık makinesi ve buzdolabınızla ilgili hata kodlarını, bakım
+                adımlarını ve ürün özelliklerini kullanım kılavuzlarına dayanarak yanıtlıyorum.
               </p>
+              {preparing && (
+                <p className="mt-4 flex items-center gap-2 text-xs text-zinc-500">
+                  <Loader2 size={13} className="animate-spin" />
+                  Bilgi bankası ilk kez hazırlanıyor, bu birkaç dakika sürebilir.
+                </p>
+              )}
+
+              <div className="mt-8 mb-2.5 flex items-baseline justify-between gap-3">
+                <h3 className="text-xs font-medium text-zinc-900">
+                  {active ? active.title : 'Öne çıkan sorular'}
+                  <span className="ml-2 font-normal text-zinc-400">
+                    {active ? active.description : 'Bir soru seçin veya kendi sorunuzu yazın'}
+                  </span>
+                </h3>
+                {active && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectCategory(null)}
+                    className="shrink-0 text-xs text-zinc-500 underline-offset-2 hover:text-zinc-900 hover:underline"
+                  >
+                    Tümü
+                  </button>
+                )}
+              </div>
+              <QuestionGrid questions={questions} onPick={pick} />
             </div>
           )}
 
@@ -211,6 +230,32 @@ export default function ChatPanel({ status, documentCount, onNetworkError }: Pro
         </div>
       </div>
 
+      {/* Sohbet sırasında kategori seçilirse: mesaj kutusunun üstünde soru paneli */}
+      {inChat && active && (
+        <section
+          aria-label={`${active.title} örnek soruları`}
+          className="max-h-[45vh] shrink-0 overflow-y-auto border-t border-zinc-200 bg-zinc-50 px-4 py-3"
+        >
+          <div className="mx-auto max-w-3xl">
+            <div className="mb-2.5 flex items-center justify-between gap-3">
+              <h3 className="text-xs font-medium text-zinc-900">
+                {active.title}
+                <span className="ml-2 font-normal text-zinc-400">Bir soru seçin, mesaj kutusuna eklensin</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => onSelectCategory(null)}
+                className="shrink-0 rounded p-0.5 text-zinc-500 hover:text-zinc-900"
+                aria-label="Soru panelini kapat"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <QuestionGrid questions={active.questions} onPick={pick} />
+          </div>
+        </section>
+      )}
+
       {/* Mesaj kutusu */}
       <div className="shrink-0 border-t border-zinc-200 bg-white px-4 py-3">
         <form
@@ -226,7 +271,7 @@ export default function ChatPanel({ status, documentCount, onNetworkError }: Pro
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Bir soru yazın..."
+            placeholder="Ürününüzle ilgili bir soru yazın..."
             className="max-h-[200px] min-h-[24px] flex-1 resize-none bg-transparent py-0.5 text-sm leading-6 text-zinc-900 outline-none placeholder:text-zinc-400"
           />
           <button

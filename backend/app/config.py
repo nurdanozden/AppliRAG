@@ -10,6 +10,8 @@ load_dotenv(BACKEND_DIR / ".env")
 # ChromaDB yolu, uvicorn hangi dizinden çalıştırılırsa çalıştırılsın backend/data/chroma_db olur.
 CHROMA_DB_PATH = str(BACKEND_DIR / "data" / "chroma_db")
 COLLECTION_NAME = "appliance_docs"
+# Uygulamanın başlangıçta otomatik indekslediği PDF klasörü.
+KNOWLEDGE_BASE_DIR = BACKEND_DIR / "knowledge_base"
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 # Not: text-embedding-004 Google tarafından emekliye ayrıldı; halefi gemini-embedding-001'dir.
@@ -33,13 +35,12 @@ CORS_ORIGINS = [
 
 
 def resolve_api_key(*candidates: str | None) -> str:
-    """İstekten gelen anahtar(lar) öncelikli, yoksa .env'deki anahtar kullanılır."""
+    """Opsiyonel olarak istekten gelen anahtar öncelikli; yoksa backend/.env'deki GEMINI_API_KEY."""
     for key in candidates:
         if key and key.strip():
             return key.strip()
     if GEMINI_API_KEY:
         return GEMINI_API_KEY
     raise ValueError(
-        "Gemini API anahtarı bulunamadı. 'X-Gemini-Api-Key' header'ı, istek gövdesindeki "
-        "'api_key' alanı veya backend/.env içindeki GEMINI_API_KEY ile sağlayın."
+        "Gemini API anahtarı yapılandırılmamış. backend/.env dosyasına GEMINI_API_KEY ekleyin."
     )

@@ -8,11 +8,11 @@ from app.config import CHAT_MODEL, CHAT_TEMPERATURE, TOP_K
 from app.services import vector_service
 
 REFUSAL_MESSAGE = (
-    "Maalesef bu konuda yardımcı olamam. Yalnızca yüklediğiniz beyaz eşya dokümanlarında "
-    "yer alan bilgiler doğrultusunda sorularınızı yanıtlayabilirim."
+    "Maalesef bu konuda yardımcı olamam. Yalnızca Samsung beyaz eşya kullanım kılavuzları ve "
+    "ürün kataloğunda yer alan bilgiler doğrultusunda sorularınızı yanıtlayabilirim."
 )
 
-SYSTEM_INSTRUCTION = f"""Sen yalnızca yüklenen beyaz eşya kullanım kılavuzları ve ürün katalogları hakkında bilgi veren uzman bir asistansın.
+SYSTEM_INSTRUCTION = f"""Sen Samsung Beyaz Eşya Müşteri Asistanısın. Yalnızca Samsung beyaz eşya kullanım kılavuzları ve ürün kataloğu hakkında bilgi veren, kibar ve çözüm odaklı bir müşteri destek uzmanısın.
 
 KURALLAR:
 1. Cevaplarını YALNIZCA sana verilen 'BAĞLAM (CONTEXT)' metinlerine dayandır.
@@ -48,8 +48,8 @@ def _is_refusal(answer: str) -> bool:
     return "Maalesef bu konuda yardımcı olamam" in answer
 
 
-def answer_question(question: str, api_key: str) -> dict:
-    chunks = vector_service.query(question, api_key, TOP_K)
+def answer_question(question: str, api_key: str, filename: str | None = None) -> dict:
+    chunks = vector_service.query(question, api_key, TOP_K, filename=filename)
     if not chunks:
         return {"answer": REFUSAL_MESSAGE, "sources": []}
 
