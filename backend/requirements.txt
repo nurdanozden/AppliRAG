@@ -9,3 +9,4 @@ python-dotenv>=1.0
 # FastAPI 0.165.x, opentelemetry 1.46'daki get_logger imza değişikliğiyle uyumsuz (500 hatası verir)
 opentelemetry-api<1.46
 opentelemetry-sdk<1.46
+pytest
