@@ -29,20 +29,20 @@ function deviceOf(question: string): Device | null {
 export default function QuestionGrid({ questions, onPick }: Props) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
-      {questions.map((q) => {
+      {questions.map((q, i) => {
         const device = deviceOf(q)
         const Icon = device?.icon
         return (
-          <li key={q}>
+          <li key={q} className="animate-fade-up" style={{ animationDelay: `${150 + i * 45}ms` }}>
             <button
               type="button"
               onClick={() => onPick(q)}
               title="Soruyu mesaj kutusuna ekle"
-              className="group flex h-full w-full flex-col gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3.5 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="group flex h-full w-full flex-col gap-2 rounded-xl border border-white bg-white/80 px-4 py-3.5 text-left shadow-[0_4px_16px_-8px_rgb(20_40_160/0.15)] ring-1 ring-zinc-900/[0.05] backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_14px_30px_-12px_rgb(20_40_160/0.3)] hover:ring-brand/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               <span className="flex items-center justify-between gap-2">
                 {device && Icon ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-25 px-2 py-0.5 text-[11px] font-medium text-brand">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand">
                     <Icon size={12} strokeWidth={2} />
                     {device.label}
                   </span>

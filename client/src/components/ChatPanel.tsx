@@ -21,7 +21,7 @@ function AssistantAvatar() {
   return (
     <span
       aria-hidden
-      className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-brand text-[13px] font-bold tracking-tight text-white shadow-xs"
+      className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-linear-to-br from-brand to-accent text-[13px] font-bold tracking-tight text-white shadow-md shadow-brand/25 ring-2 ring-white"
     >
       S
     </span>
@@ -171,7 +171,15 @@ export default function ChatPanel({
   }
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
+    <main className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
+      {/* Dekor: yumuşak renk ışıltıları ve nokta deseni */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-40 -right-32 h-[28rem] w-[28rem] animate-drift rounded-full bg-accent/20 blur-3xl" />
+        <div className="absolute -bottom-48 -left-40 h-[30rem] w-[30rem] animate-drift-slow rounded-full bg-brand/12 blur-3xl" />
+        <div className="absolute top-1/3 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-white/70 blur-3xl" />
+        <div className="dot-grid absolute inset-0" />
+      </div>
+
       {status === 'offline' && (
         <div className="flex items-start gap-2 border-b border-red-100 bg-red-50 px-4 py-2 text-xs text-red-700">
           <AlertCircle size={14} className="mt-px shrink-0" />
@@ -185,13 +193,25 @@ export default function ChatPanel({
           {!inChat && (
             <div className={active ? 'mt-[5vh]' : 'flex flex-1 flex-col items-center justify-center'}>
               <div className="flex flex-col items-center text-center">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-brand/10 bg-brand-50 text-brand shadow-xs">
-                  <Headset size={22} strokeWidth={1.75} />
+                <span className="relative animate-fade-up">
+                  <span aria-hidden className="absolute -inset-3 rounded-[1.75rem] bg-accent/25 blur-xl" />
+                  <span
+                    aria-hidden
+                    className="absolute -inset-1.5 rounded-[1.4rem] border border-brand/10 bg-white/50 backdrop-blur-sm"
+                  />
+                  <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-brand via-[#2448d8] to-accent text-white shadow-xl shadow-brand/30 ring-1 ring-white/30">
+                    <Headset size={28} strokeWidth={1.75} />
+                  </span>
                 </span>
-                <h2 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
-                  Samsung Beyaz Eşya Müşteri Asistanı
+                <h2
+                  className="mt-8 animate-fade-up text-3xl font-bold tracking-tight text-zinc-900 [animation-delay:80ms] sm:text-4xl"
+                >
+                  Samsung Beyaz Eşya{' '}
+                  <span className="bg-linear-to-r from-brand via-[#2448d8] to-accent bg-clip-text text-transparent">
+                    Müşteri Asistanı
+                  </span>
                 </h2>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-500">
+                <p className="mt-3 max-w-xl animate-fade-up text-[15px] leading-relaxed text-zinc-500 [animation-delay:160ms]">
                   Hata kodları, bakım adımları ve ürün özellikleri için resmi kullanım kılavuzlarına dayanan yanıtlar.
                 </p>
                 {preparing && (
@@ -204,7 +224,7 @@ export default function ChatPanel({
 
               {active && (
                 <>
-                  <div className="mt-10 mb-3 flex items-baseline justify-between gap-3">
+                  <div className="mt-10 mb-3 flex animate-fade-up items-baseline justify-between gap-3 [animation-delay:120ms]">
                     <h3 className="text-[13px] font-semibold text-zinc-900">
                       {active.title}
                       <span className="ml-2 font-normal text-zinc-400">{active.description}</span>
@@ -212,7 +232,7 @@ export default function ChatPanel({
                     <button
                       type="button"
                       onClick={() => onSelectCategory(null)}
-                      className="shrink-0 rounded-md p-1 text-zinc-500 hover:bg-brand-50 hover:text-brand"
+                      className="shrink-0 rounded-md p-1 text-zinc-500 hover:bg-white hover:text-brand"
                       aria-label="Kategori sorularını kapat"
                     >
                       <X size={14} />
@@ -227,14 +247,14 @@ export default function ChatPanel({
           {messages.map((msg) =>
             msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-sm leading-relaxed text-white shadow-sm shadow-brand/15 [overflow-wrap:anywhere]">
+                <div className="max-w-[80%] animate-fade-up whitespace-pre-wrap rounded-2xl rounded-br-md bg-linear-to-br from-brand to-[#2a52e6] px-4 py-2.5 text-sm leading-relaxed text-white shadow-lg shadow-brand/20 [overflow-wrap:anywhere]">
                   {msg.content}
                 </div>
               </div>
             ) : msg.role === 'assistant' ? (
-              <div key={msg.id} className="flex items-start gap-3">
+              <div key={msg.id} className="flex animate-fade-up items-start gap-3">
                 <AssistantAvatar />
-                <div className="min-w-0 flex-1 pt-1 text-sm">
+                <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-white bg-white/85 px-4 py-3.5 text-sm shadow-[0_8px_30px_-12px_rgb(20_40_160/0.18)] ring-1 ring-zinc-900/[0.04] backdrop-blur-sm sm:px-5">
                   <div className="markdown">
                     <ReactMarkdown>{msg.content}</ReactMarkdown>
                   </div>
@@ -255,7 +275,7 @@ export default function ChatPanel({
           {pending && (
             <div className="flex items-center gap-3">
               <AssistantAvatar />
-              <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-brand-25 px-3.5 py-2 text-xs text-zinc-500">
+              <div className="flex items-center gap-2 rounded-2xl border border-white bg-white/85 px-3.5 py-2 text-xs text-zinc-500 shadow-sm ring-1 ring-zinc-900/[0.04] backdrop-blur-sm">
                 <Loader2 size={13} className="animate-spin text-brand" />
                 Yanıt hazırlanıyor...
               </div>
@@ -269,7 +289,7 @@ export default function ChatPanel({
       {inChat && active && (
         <section
           aria-label={`${active.title} örnek soruları`}
-          className="max-h-[45vh] shrink-0 overflow-y-auto border-t border-zinc-200 bg-brand-25 px-4 py-4 sm:px-6"
+          className="max-h-[45vh] shrink-0 overflow-y-auto border-t border-white bg-white/60 px-4 py-4 shadow-[0_-12px_30px_-20px_rgb(20_40_160/0.25)] backdrop-blur-xl sm:px-6"
         >
           <div className="mx-auto max-w-3xl">
             <div className="mb-2.5 flex items-center justify-between gap-3">
@@ -292,9 +312,9 @@ export default function ChatPanel({
       )}
 
       {/* Mesaj kutusu */}
-      <div className="shrink-0 bg-white px-4 pt-2 pb-4 sm:px-6">
+      <div className="shrink-0 px-4 pt-2 pb-4 sm:px-6">
         <form
-          className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-2xl border border-zinc-200 bg-white py-2.5 pr-2.5 pl-4 shadow-[0_4px_20px_-6px_rgb(15_23_42/0.12)] transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-1 focus-within:ring-brand"
+          className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-2xl border border-white bg-white/90 py-2.5 pr-2.5 pl-4 shadow-[0_12px_40px_-12px_rgb(20_40_160/0.28)] ring-1 ring-zinc-900/[0.06] backdrop-blur-md transition-[box-shadow] focus-within:shadow-[0_12px_40px_-10px_rgb(20_40_160/0.38)] focus-within:ring-2 focus-within:ring-brand/40"
           onSubmit={(e) => {
             e.preventDefault()
             void send()
@@ -312,13 +332,13 @@ export default function ChatPanel({
           <button
             type="submit"
             disabled={!input.trim() || pending}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-linear-to-r from-brand to-[#2a52e6] px-3.5 text-xs font-semibold text-white shadow-md shadow-brand/25 transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-none disabled:bg-zinc-100 disabled:text-zinc-400 disabled:shadow-none"
           >
             {pending ? <Loader2 size={13} className="animate-spin" /> : <ArrowUp size={13} />}
             Gönder
           </button>
         </form>
-        <p className="mx-auto mt-2 max-w-3xl text-center text-[11px] text-zinc-400">
+        <p className="mx-auto mt-2 max-w-3xl text-center text-[11px] text-zinc-500/80">
           Enter ile gönder · Shift+Enter yeni satır
         </p>
       </div>
